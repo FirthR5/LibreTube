@@ -5,21 +5,21 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.os.bundleOf
 import androidx.fragment.app.setFragmentResult
 import androidx.media3.common.util.UnstableApi
-import com.github.libretube.R
 import com.github.libretube.api.obj.StreamItem
 import com.github.libretube.constants.IntentData
 import com.github.libretube.enums.ShareObjectType
+import com.github.libretube.enums.menuoption.DownloadListMenuOption
 import com.github.libretube.extensions.parcelable
 import com.github.libretube.extensions.serializable
 import com.github.libretube.extensions.toID
 import com.github.libretube.helpers.BackgroundHelper
 import com.github.libretube.helpers.ContextHelper
 import com.github.libretube.helpers.NavigationHelper
+import com.github.libretube.helpers.ShareHelper
 import com.github.libretube.obj.ShareData
 import com.github.libretube.parcelable.PlayerData
 import com.github.libretube.ui.activities.NoInternetActivity
 import com.github.libretube.ui.dialogs.DownloadExportDialog
-import com.github.libretube.ui.dialogs.ShareDialog
 import com.github.libretube.ui.fragments.DownloadTab
 import com.github.libretube.util.PlayingQueue
 import com.github.libretube.util.PlayingQueueMode
@@ -49,24 +49,24 @@ class DownloadOptionsBottomSheet : BaseBottomSheet() {
         val playlistId = arguments?.getString(IntentData.playlistId)
 
         val options = mutableListOf(
-            R.string.playOnBackground,
-            R.string.share,
-            R.string.delete,
-            R.string.export,
+            DownloadListMenuOption.PlayOnBackground,
+            DownloadListMenuOption.Share,
+            DownloadListMenuOption.Delete,
+            DownloadListMenuOption.Export,
         )
 
         // can't navigate to video while in offline activity
         if (ContextHelper.tryUnwrapActivity<NoInternetActivity>(requireContext()) == null) {
-            options += R.string.go_to_video
+            options += DownloadListMenuOption.GoToVideo
         }
 
         val isSelectedVideoCurrentlyPlaying = PlayingQueue.getCurrent()?.url?.toID() == videoId
         if (!isSelectedVideoCurrentlyPlaying && PlayingQueue.isNotEmpty() && PlayingQueue.queueMode == PlayingQueueMode.OFFLINE) {
-            options += R.string.play_next
-            options += R.string.add_to_queue
+            options += DownloadListMenuOption.PlayNext
+            options += DownloadListMenuOption.AddToQueue
         }
 
-        setSimpleItems(options.map { getString(it) }) { which ->
+        setItems(options) { which ->
             val playerData = PlayerData(
                 videoId,
                 playlistId = playlistId,
@@ -75,40 +75,40 @@ class DownloadOptionsBottomSheet : BaseBottomSheet() {
             )
 
             when (options[which]) {
-                R.string.playOnBackground -> {
+                DownloadListMenuOption.PlayOnBackground -> {
                     BackgroundHelper.playOnBackground(requireContext(), playerData)
                 }
 
-                R.string.go_to_video -> {
+                DownloadListMenuOption.GoToVideo -> {
                     NavigationHelper.navigateVideo(requireContext(), playerData)
                 }
 
-                R.string.share -> {
-                    val shareData =
-                        ShareData(title = streamItem.title, previewImageUrl = streamItem.thumbnail)
-                    val bundle = bundleOf(
-                        IntentData.id to videoId,
-                        IntentData.shareObjectType to ShareObjectType.VIDEO,
-                        IntentData.shareData to shareData
+                DownloadListMenuOption.Share -> {
+                    ShareHelper.shareLink(
+                        parentFragmentManager,
+                        requireContext(),
+                        videoId,
+                        ShareObjectType.VIDEO,
+                        ShareData(
+                            title = streamItem.title,
+                            previewImageUrl = streamItem.thumbnail
+                        )
                     )
-                    val newShareDialog = ShareDialog()
-                    newShareDialog.arguments = bundle
-                    newShareDialog.show(parentFragmentManager, null)
                 }
 
-                R.string.delete -> {
+                DownloadListMenuOption.Delete -> {
                     setFragmentResult(DELETE_DOWNLOAD_REQUEST_KEY, bundleOf())
                 }
 
-                R.string.play_next -> {
+                DownloadListMenuOption.PlayNext -> {
                     PlayingQueue.addAsNext(streamItem)
                 }
 
-                R.string.add_to_queue -> {
+                DownloadListMenuOption.AddToQueue -> {
                     PlayingQueue.add(streamItem)
                 }
 
-                R.string.export -> {
+                DownloadListMenuOption.Export -> {
                     exportFilePicker.launch(streamItem.title)
                     // dismissing now would cause the exportFilePicker to be dropped before
                     // the file is actually chosen by the user

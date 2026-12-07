@@ -3,17 +3,18 @@ package com.github.libretube.ui.sheets
 import android.os.Bundle
 import android.util.Log
 import androidx.core.os.bundleOf
-import com.github.libretube.R
 import com.github.libretube.api.MediaServiceRepository
 import com.github.libretube.constants.IntentData
 import com.github.libretube.enums.ShareObjectType
+import com.github.libretube.enums.menuoption.ChannelBottomSheetItem
 import com.github.libretube.extensions.TAG
 import com.github.libretube.extensions.toID
 import com.github.libretube.helpers.BackgroundHelper
 import com.github.libretube.helpers.NavigationHelper
+import com.github.libretube.helpers.ShareHelper
+import com.github.libretube.obj.ChannelIdentifier
 import com.github.libretube.obj.ShareData
 import com.github.libretube.parcelable.PlayerData
-import com.github.libretube.ui.dialogs.ShareDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -40,39 +41,38 @@ class ChannelOptionsBottomSheet : BaseBottomSheet() {
 
         // List that stores the different menu options. In the future could be add more options here.
         val optionsList = mutableListOf(
-            R.string.share,
-            R.string.play_latest_videos,
-            R.string.playOnBackground
+            ChannelBottomSheetItem.Share,
+            ChannelBottomSheetItem.PlayLatestVideos,
+            ChannelBottomSheetItem.PlayOnBackground
         )
-        if (subscribed) optionsList.add(R.string.add_to_group)
+        if (subscribed) optionsList.add(ChannelBottomSheetItem.AddToGroup)
 
-        setSimpleItems(optionsList.map { getString(it) }) { which ->
+        setItems(optionsList) { which ->
             when (optionsList[which]) {
-                R.string.share -> {
-                    val bundle = bundleOf(
-                        IntentData.id to channelId,
-                        IntentData.shareObjectType to ShareObjectType.CHANNEL,
-                        IntentData.shareData to ShareData(
+                ChannelBottomSheetItem.Share -> {
+                    ShareHelper.shareLink(
+                        parentFragmentManager, requireContext(), channelId,
+                        ShareObjectType.CHANNEL,
+                        ShareData(
                             title = channelName,
                             previewImageUrl = channelAvatar
                         )
                     )
-                    val newShareDialog = ShareDialog()
-                    newShareDialog.arguments = bundle
-                    newShareDialog.show(parentFragmentManager, null)
                 }
 
-                R.string.add_to_group -> {
+                ChannelBottomSheetItem.AddToGroup -> {
                     val sheet = AddChannelToGroupSheet().apply {
                         arguments = bundleOf(IntentData.channelId to channelId)
                     }
                     sheet.show(parentFragmentManager, null)
                 }
 
-                R.string.play_latest_videos -> {
+                ChannelBottomSheetItem.PlayLatestVideos -> {
                     try {
                         val channel = withContext(Dispatchers.IO) {
-                            MediaServiceRepository.instance.getChannel(channelId)
+                            MediaServiceRepository.instance.getChannel(
+                                ChannelIdentifier.Id(channelId)
+                            )
                         }
                         channel.relatedStreams.firstOrNull()?.url?.toID()?.let {
                             NavigationHelper.navigateVideo(
@@ -88,10 +88,12 @@ class ChannelOptionsBottomSheet : BaseBottomSheet() {
                     }
                 }
 
-                R.string.playOnBackground -> {
+                ChannelBottomSheetItem.PlayOnBackground -> {
                     try {
                         val channel = withContext(Dispatchers.IO) {
-                            MediaServiceRepository.instance.getChannel(channelId)
+                            MediaServiceRepository.instance.getChannel(
+                                ChannelIdentifier.Id(channelId)
+                            )
                         }
                         channel.relatedStreams.firstOrNull()?.url?.toID()?.let {
                             BackgroundHelper.playOnBackground(
